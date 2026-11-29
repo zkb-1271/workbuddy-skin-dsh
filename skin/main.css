@@ -837,9 +837,17 @@ body.wbds-resizing {
   top: -34px;
   height: 28px;
   padding: 0 6px;
-  color: var(--wbds-text-caption);
+  /* 深色字：之前用 caption 灰（#adb2b8），浅底上几乎糊掉。
+     工作区是当前上下文，用户 11-29 要求「深色字体」，要一眼可读。 */
+  color: var(--wbds-text-primary);
+  font-weight: 500;
   font-size: 13px;
   background: transparent;
+}
+/* 图标和箭头跟着文字同色（原生 svg 可能自带浅灰） */
+:root[data-wbskin="dsh"] .wb-home-route .cr-input-box__main > .cr-input-footer .cr-workspace-picker svg,
+:root[data-wbskin="dsh"] .wb-home-route .cr-input-box__main > .cr-input-footer .cr-workspace-picker .wb-icon {
+  color: inherit;
 }
 /* 权限：卡片内 + 号右侧，垂直中心与 + 对齐（+ 的中心距卡片底 33px） */
 :root[data-wbskin="dsh"] .wb-home-route .cr-input-box__main > .cr-input-footer .cr-permission-setting {
