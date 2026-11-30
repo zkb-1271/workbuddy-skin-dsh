@@ -111,6 +111,27 @@ window.__wbdsHide = (() => {
       for (const sel of SEL_HIDE) {
         for (const el of document.querySelectorAll(sel)) mark(el);
       }
+
+      /* 消息页脚的免责声明：「已消耗 ◇ 10.33 │ AI 生成内容辅决策，关键结论仍建议
+         人工复核」。文案由服务端下发、类名不稳定（用户 11-30 要求关掉），
+         所以在页脚容器里按文本命中打标记，连同它旁边那个分隔符一起隐藏。
+         限制长度，避免把整块容器误判。 */
+      for (const foot of document.querySelectorAll('[class*="finished-footer"], [class*="_feedback_"]')) {
+        let hit = false;
+        for (const el of foot.children) {
+          const t = (el.textContent || '').trim();
+          if (!t || t.length > 120) continue;
+          if (/AI\s*生成内容|人工复核|辅决策/.test(t)) {
+            mark(el);
+            hit = true;
+          }
+        }
+        if (hit) {
+          for (const el of foot.children) {
+            if (!el.hasAttribute(ATTR) && (el.textContent || '').trim() === '|') mark(el);
+          }
+        }
+      }
     }
   };
 
