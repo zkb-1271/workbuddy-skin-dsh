@@ -276,6 +276,18 @@
   overflow: visible;
 }
 
+/* 侧栏列表的滚动条：这个容器是「经典条」模式（offsetWidth 比 clientWidth
+   多 6px），内容哪怕只多出 1px，也会画一条几乎满长的灰条——用户 11-30 的原话
+   「超级长一条，只有那么一点点内容根本不需要」。这里直接藏掉，滚动照旧
+   （列表本身被折叠成 4 条 + 查看更多，不需要滚动指示）。 */
+:root[data-wbskin="dsh"] .conversation-list-content {
+  scrollbar-width: none;
+}
+:root[data-wbskin="dsh"] .conversation-list-content::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
 /* 滚动条：**不要做全局样式**。
    2026-11-14 为了让输入框和排队面板好看，这里写过一条 `::-webkit-scrollbar`
    全局规则，副作用是整机范围内的滚动条都变成"常显 10px"——侧栏那条在
