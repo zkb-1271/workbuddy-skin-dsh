@@ -276,6 +276,16 @@
   overflow: visible;
 }
 
+/* 「共消耗 ✦ 13.41」中间那个积分图标：用户 11-30 要求去掉，
+   只留「共消耗 13.41」。图标是 creditBox 里的直接 svg，类名是 hash，
+   按祖先类名兜住。 */
+:root[data-wbskin="dsh"] [class*="creditBox"] > svg {
+  display: none;
+}
+:root[data-wbskin="dsh"] [class*="creditBox"] {
+  gap: 4px;
+}
+
 /* 侧栏列表的滚动条：这个容器是「经典条」模式（offsetWidth 比 clientWidth
    多 6px），内容哪怕只多出 1px，也会画一条几乎满长的灰条——用户 11-30 的原话
    「超级长一条，只有那么一点点内容根本不需要」。这里直接藏掉，滚动照旧
