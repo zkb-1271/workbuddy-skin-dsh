@@ -30,7 +30,9 @@ submit_relaunch() {
   # launchctl submit 在沙箱里又被拒。所以干脆前台跑 —— relaunch 脚本自带超时
   # （内联环境变量 60s + setenv/open 40s），跑完 daemon 再退；这期间 launchd
   # 不会重复拉起同一个 job，正好。
-  /bin/bash "$PROJ/tools/cdp-relaunch.sh" >/dev/null 2>&1
+  # 用轻量版：cdp-relaunch.sh 会等 CDP 就绪（最长 100s），跑在 launchd 的
+  # 短命 job 里会把 job 拖长、甚至把 agent 卡在 xpcproxy（2026-11-30 事故）。
+  /bin/bash "$PROJ/tools/relaunch-quick.sh" >/dev/null 2>&1
 }
 
 # ---------- 1. 保活全局环境变量 ----------
