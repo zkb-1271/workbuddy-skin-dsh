@@ -108,6 +108,34 @@ window.__wbdsHide = (() => {
           mark(el);
         }
       }
+      /* 回复末尾那三行「下一步建议」气泡（带 ↗ 的整宽圆角按钮）：
+         用户 11-30 明确不要。它只在最后一条回复后短暂出现，类名是 CSS Module
+         的 hash、文案又是模型生成的，没法按选择器或文本命中 —— 按形状认：
+         容器里 2~5 个直接子元素，每个都是指针手势的按钮/链接，
+         都带一个 svg 箭头、文字 6~90 字、圆角 ≥ 16。
+         只扫最后一条消息、只下一层，开销可控。 */
+      const list = document.querySelector('.cr-message-list');
+      const lastMsg = list && list.lastElementChild;
+      if (lastMsg) {
+        for (const box of lastMsg.querySelectorAll('div')) {
+          if (box.children.length < 2 || box.children.length > 5) continue;
+          const kids = [...box.children];
+          const ok = kids.every((k) => {
+            const t = (k.textContent || '').trim();
+            if (t.length < 6 || t.length > 90) return false;
+            if (!k.querySelector('svg')) return false;
+            if (!k.matches('button, a, [role="button"]') && getComputedStyle(k).cursor !== 'pointer') return false;
+            return parseFloat(getComputedStyle(k).borderRadius) >= 16;
+          });
+          if (!ok) continue;
+          /* 再收一道：整块文字不能太长、不能含代码块/图片/表格，
+             免得误伤正文里的卡片组 */
+          if ((box.textContent || '').trim().length > 400) continue;
+          if (box.querySelector('pre, table, img, [class*="artifact"]')) continue;
+          mark(box);
+        }
+      }
+
       for (const sel of SEL_HIDE) {
         for (const el of document.querySelectorAll(sel)) mark(el);
       }
