@@ -90,6 +90,38 @@ window.__wbdsStatus = (() => {
      节点留在行上不清（DB 里那轮早就是 completed），我们补的灰齿轮就跟着
      永远转。列表里其他行没有任何可靠信号区分"真在跑"和"残留节点"，
      而当前会话本来就能看到实时输出，所以只在它身上补。 */
+  /* 真·运行中的会话 id：daemon 侧 cmd.mjs 用 sqlite 读 workbuddy.db 的
+     status='working'，经 localStorage 的 cmd/cmdResult 通道回传。
+     只看 DOM 不行 —— 应用会把 trailingStatus 节点留在行上不清，
+     之前为了躲这个把齿轮限制成"只给当前会话"，结果后台在跑的会话看不到。 */
+  const CMD_KEY = 'wbds.cmd';
+  const RES_KEY = 'wbds.cmdResult';
+  let runningIds = new Set();
+  let ask = null;
+  let lastAsk = 0;
+
+  const pollRunning = () => {
+    const now = Date.now();
+    try {
+      const res = JSON.parse(localStorage.getItem(RES_KEY) || 'null');
+      /* 不要死等 id 完全一致：cmd 每 5 秒跑一轮、我们每 8 秒问一次，
+         结果是"上一轮"的请求就很常见，认 id 会把有效结果丢掉。
+         只要结果新鲜（30s 内）且带 ids 就采用。 */
+      if (res && Array.isArray(res.ids) && Date.now() - (res.ts || 0) < 30000) {
+        runningIds = new Set(res.ids);
+        if (ask && res.id === ask.id) ask = null;
+      }
+    } catch { /* 忽略脏数据 */ }
+    if (ask && now - ask.at > 15000) ask = null;
+    if (!ask && now - lastAsk > 8000) {
+      lastAsk = now;
+      ask = { id: 'run-' + now, at: now };
+      try {
+        localStorage.setItem(CMD_KEY, JSON.stringify({ id: ask.id, op: 'running' }));
+      } catch { /* 忽略 */ }
+    }
+  };
+
   const isActiveRow = (row) =>
     row.matches('[aria-current="true"], .conversation-item--active') ||
     !!row.querySelector('[class*="_selected_"], [class*="card--active"]');
@@ -106,13 +138,12 @@ window.__wbdsStatus = (() => {
       if (mine) mine.remove();
       return;
     }
-    /* 判定"在跑"不能只看 statusText：一轮对话进行中时，statusText 还是
-       上一轮的"已完成"，真正可靠的信号是那个旋转图标还在。
-       但图标本身也可能是应用没清的残留（见 isActiveRow 的注释），
-       所以再叠一条"必须是当前会话"。 */
+    /* 判定"在跑"：优先用数据库里的真实状态（runningIds）；DOM 里的旋转图标
+       只有落在"当前会话"上才可信 —— 其他行那个节点可能是应用没清的残留。 */
     const spinning = !!row.querySelector('[class*="trailingStatus"] svg.wb-icon--spin');
-    /* 非当前会话一律不补：那条 trailingStatus 可能只是应用没清的残留 */
-    if (!spinning || !isActiveRow(row)) {
+    const sid = row.getAttribute('data-conversation-id');
+    const dbRunning = !!(sid && runningIds.has(sid));
+    if (!dbRunning && !(spinning && isActiveRow(row))) {
       if (mine) mine.remove();
       return;
     }
@@ -348,6 +379,7 @@ window.__wbdsStatus = (() => {
         return stats;
       }
 
+      pollRunning();
       syncHomeTitle();
       syncModeChip();
 

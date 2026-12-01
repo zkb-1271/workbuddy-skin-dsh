@@ -27,6 +27,10 @@ async function pickTarget(hint) {
   const want = process.env.CDP_APP;
   if (want) {
     for (const t of ts) {
+      /* 只认 renderer 页面：合并进程有时会挂一个 about:blank 的 page，
+         它没有 windowAppId，以前靠 `|| 'main'` 兜底会被误判成主窗口，
+         导致注入/查询都打到空白页（2026-12-01 踩过）。 */
+      if (!(t.url || '').includes('app.asar/renderer')) continue;
       try {
         const r = await evalOn(t, "(() => (document.documentElement.dataset.windowAppId || 'main'))()");
         if (r === want) return t;

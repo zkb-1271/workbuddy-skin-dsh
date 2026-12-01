@@ -18,7 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 
 const HOME = os.homedir();
 const WB = path.join(HOME, '.workbuddy');
@@ -84,6 +84,20 @@ const stamp = () => {
 
 const runOp = (cmd) => {
   fs.mkdirSync(MEM, { recursive: true });
+  /* 哪个会话真的在跑：直接问数据库（status='working'）。
+     页面侧只读 DOM 判断不可靠 —— 应用会把 trailingStatus 节点留在行上不清，
+     昨天为此把齿轮限制成只给当前会话，结果后台在跑的会话反而看不到。 */
+  if (cmd.op === 'running') {
+    const db = path.join(WB, 'workbuddy.db');
+    if (!fs.existsSync(db)) throw new Error('找不到 workbuddy.db');
+    const out = execFileSync(
+      '/usr/bin/sqlite3',
+      ['-readonly', db, "select id from sessions where status='working' and deleted_at is null;"],
+      { encoding: 'utf8', timeout: 3000 }
+    );
+    const ids = out.split('\n').map((x) => x.trim()).filter(Boolean);
+    return { ids, msg: `${ids.length} 个会话运行中` };
+  }
   if (cmd.op === 'mem.write') {
     const p = safePath(cmd.file);
     if (!fs.existsSync(p)) throw new Error('文件不存在：' + cmd.file);
@@ -144,7 +158,7 @@ async function main() {
   let result;
   try {
     const r = runOp(cmd);
-    result = { id: cmd.id, ok: true, msg: r.msg, file: r.file, ts: Date.now() };
+    result = { id: cmd.id, ok: true, msg: r.msg, file: r.file, ids: r.ids, ts: Date.now() };
     console.log(`cmd: ${cmd.op} 成功 ${r.msg}`);
   } catch (e) {
     result = { id: cmd.id, ok: false, msg: String(e && e.message || e), ts: Date.now() };
@@ -160,7 +174,7 @@ async function main() {
   c.close();
 
   /* 落盘成功后立刻刷一次列表，页面不用等 60 秒那一档 */
-  if (result.ok) {
+  if (result.ok && cmd.op !== 'running') {
     spawn(process.execPath, [LOCALDATA], { detached: true, stdio: 'ignore' }).unref();
   }
   await sleep(30);
