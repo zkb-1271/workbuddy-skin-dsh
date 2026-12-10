@@ -276,6 +276,12 @@
   overflow: visible;
 }
 
+/* 首页「为你推荐」整行（标签 + 建议 chip）：5.12 起默认出现在输入框上方，
+   和我们的「选择分组」挤在同一行还压在一起。用户 12-10 要求去掉。 */
+:root[data-wbskin="dsh"] .wb-home-recommend-transition {
+  display: none !important;
+}
+
 /* 「共消耗 ✦ 13.41」中间那个积分图标：用户 11-30 要求去掉，
    只留「共消耗 13.41」。图标是 creditBox 里的直接 svg，类名是 hash，
    按祖先类名兜住。 */
