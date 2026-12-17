@@ -20,7 +20,7 @@ set -uo pipefail
 # 给自己套一个总时限：到点直接被杀，launchd 下个周期自然会重新拉起。
 if [ -z "${DSH_ALARMED:-}" ]; then
   export DSH_ALARMED=1
-  exec perl -e 'alarm 30; exec @ARGV' /bin/bash "$0" "$@"
+  exec perl -e 'alarm 120; exec @ARGV' /bin/bash "$0" "$@"
 fi
 
 PORT=9222
@@ -229,7 +229,7 @@ fi
 # （用户主动选原生时 mode=native，这里绝不抢回来。）
 NOW_H=$(date +%s)
 LAST_HEALTH=$(cat "$STATE/health-ts" 2>/dev/null || echo 0)
-if [ $((NOW_H - LAST_HEALTH)) -ge 10 ]; then
+if [ $((NOW_H - LAST_HEALTH)) -ge 4 ]; then
   echo "$NOW_H" >"$STATE/health-ts"
   HEALTH=$(cd "$PROJ/tools" && run_to 8 env CDP_APP=main node cdp.mjs eval \
     "(() => { const m = localStorage.getItem('wbds.skin.mode') || ''; const s = document.documentElement.getAttribute('data-wbskin') || 'none'; const c = document.getElementById('wb-dsh-skin') ? 1 : 0; const o = document.getElementById('wbds-settings2') ? 1 : 0; return [s, m, c, o].join('|'); })()" 2>/dev/null | tr -d '"' | tr -d ' \n' || true)
@@ -261,7 +261,7 @@ fi
 
 cd "$PROJ" || exit 0
 
-if run_to 60 ./tools/apply.sh >/dev/null 2>&1; then
+if run_to 45 ./tools/apply.sh >/dev/null 2>&1; then
   echo "$SIGNATURE" >"$STATE/signature"
   rm -f "$STATE/warn-ts" 2>/dev/null
   log "已注入 PID=$PID windows=$WIN_COUNT"

@@ -48,6 +48,7 @@ cat >"$PLIST" <<PLIST_EOF
   </array>
   <key>RunAtLoad</key><true/>
   <key>StartInterval</key><integer>2</integer>
+  <key>ThrottleInterval</key><integer>1</integer>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key>

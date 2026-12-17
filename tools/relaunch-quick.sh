@@ -27,6 +27,7 @@ for _ in $(seq 1 16); do
 done
 run_to 5 pkill -f "$APP/Contents/MacOS/Electron" >/dev/null 2>&1
 sleep 1
+echo "→ 已发送退出信号" >>"$LOG"
 
 run_to 8 open -a "$APP" >/dev/null 2>&1
 echo "→ 已重新拉起（env=$(launchctl getenv WORKBUDDY_REMOTE_DEBUGGING_PORT)）" >>"$LOG"
