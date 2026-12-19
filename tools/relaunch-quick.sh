@@ -21,11 +21,19 @@ run_to 5 launchctl setenv WORKBUDDY_REMOTE_DEBUGGING_PORT "$PORT" 2>/dev/null
 echo "→ 请求退出" >>"$LOG"
 run_to 6 osascript -e 'tell application "WorkBuddy" to quit' >/dev/null 2>&1 \
   || echo "  osascript 超时/失败，改用 pkill" >>"$LOG"
+# 拿主进程 PID：同 daemon.sh，不用 pgrep -f（5.13 起 argv[0] 只有 "Electron"）
+wb_pid() {
+  lsappinfo list 2>/dev/null \
+    | grep -A4 'bundleID="com.tencent.workbuddy.mac"' \
+    | grep -oE 'pid = [0-9]+' | head -1 | grep -oE '[0-9]+'
+}
 for _ in $(seq 1 16); do
-  pgrep -f "$APP/Contents/MacOS/Electron" >/dev/null 2>&1 || break
+  P=$(wb_pid); [ -z "$P" ] && break
+  kill -0 "$P" 2>/dev/null || break
   sleep 0.5
 done
-run_to 5 pkill -f "$APP/Contents/MacOS/Electron" >/dev/null 2>&1
+P=$(wb_pid)
+[ -n "$P" ] && run_to 5 kill "$P" 2>/dev/null
 sleep 1
 echo "→ 已发送退出信号" >>"$LOG"
 

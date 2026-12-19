@@ -116,7 +116,11 @@ if [ "${CUR_ENV:-}" != "$PORT" ]; then
   #      WorkBuddy 就自启了"这种情况（用户 11-16 报的就是这个：开机后皮肤不生效）。
   #      这时用户通常还没开始干活，重启代价最小。
   # 每个开机周期只做一次，靠 state/last-boot-relaunch 记录，避免反复重启。
-  PID_APP=$(pgrep -f "/Applications/WorkBuddy.app/Contents/MacOS/Electron" | head -1)
+  # 别用 pgrep -f 匹配可执行路径：5.13 起主进程 argv[0] 只有 "Electron"，
+  # 不含 /Applications/... 前缀，pgrep 永远匹配不到 → 整个「自动带端口重启」
+  # 从 12-16 起就没再跑过（pid-seen 卡在 12-16 23:20）。用第 2 步 lsappinfo 拿到的
+  # $PID（就是 bundleID 对应的主进程）最稳。
+  PID_APP="$PID"
   if [ -n "${PID_APP:-}" ] && [ -x "$PROJ/tools/cdp-relaunch.sh" ]; then
     LAST=$(cat "$STATE/last-relaunch" 2>/dev/null || echo 0)
     NOW0=$(date +%s)
