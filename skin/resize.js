@@ -110,8 +110,21 @@ window.__wbdsResize = (() => {
 
     /* 右侧面板打开时，正文会变得很窄，而且面板自带一条拖拽 sash（x≈正文右缘），
        我的手柄正好压在它上面会把 sash 挡住 —— 这时直接隐藏手柄。 */
-    const panel = document.querySelector('.detail-panel');
-    const panelOpen = !!panel && panel.getBoundingClientRect().width > 0;
+    /* 面板开了就要收起手柄：它是 9px 宽、z-40、贴着正文右缘，正好压在原生
+       「面板边界」拖拽条（layout-resize-handle--left，4px、z-10）上，
+       用户拖面板宽度时抓到的其实是我们的手柄 → 变成改正文宽度（被窗口卡住
+       动不了）=「面板侧栏无法动」（2026-12-19）。
+       5.13 起外层类名从 .detail-panel 换成 .detail-panel-container，
+       旧判断拿不到 → 手柄一直留在上面。这里多认几个 + 用原生左边界条兜底。 */
+    let panelOpen = false;
+    for (const sel of ['.detail-panel', '.detail-panel-container', '.artifacts-workbench-panel', '.browser-workbench']) {
+      const el = document.querySelector(sel);
+      if (el && el.getBoundingClientRect().width > 0) { panelOpen = true; break; }
+    }
+    if (!panelOpen) {
+      const sash = document.querySelector('.layout-resize-handle--left');
+      panelOpen = !!sash && sash.getBoundingClientRect().width > 0;
+    }
     if (panelOpen) {
       if (h.style.display !== 'none') h.style.display = 'none';
       requestAnimationFrame(follow);
@@ -136,6 +149,12 @@ window.__wbdsResize = (() => {
 
   const initial = apply(readWidth(), false);
   requestAnimationFrame(follow);
+  /* 窗口在后台（visibilityState=hidden）时 rAF 会被浏览器完全暂停，
+     面板开关后上面的判断就一直不跑、手柄留在原地挡住面板边。定时器即使被
+     节流也还会触发，兜底跑一遍。（2026-12-19 验证时就是 hidden 状态） */
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') follow();
+  }, 800);
 
   return { width: initial };
 })();
