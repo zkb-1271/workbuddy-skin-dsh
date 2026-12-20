@@ -17,6 +17,14 @@ window.__wbdsResize = (() => {
 
   const root = document.documentElement;
 
+  /* 单实例护栏：重注入时旧实例的 rAF 循环必须立刻失效。
+     2026-12-20：daemon 每次窗口数变化都会重跑 apply.sh，而 resize.js 既没有
+     destroy、rAF 又永远续帧 —— 每次重注入就多一个 60fps 的布局读取循环，
+     十几次之后主窗口掉到 ~2fps（用户报「操作很卡」）。 */
+  window.__wbdsResizeGen = (window.__wbdsResizeGen || 0) + 1;
+  const GEN = window.__wbdsResizeGen;
+  const alive = () => window.__wbdsResizeGen === GEN;
+
   const readWidth = () => {
     const v = parseInt(localStorage.getItem(KEY) || '', 10);
     return Number.isFinite(v) ? v : DEFAULT;
@@ -95,7 +103,13 @@ window.__wbdsResize = (() => {
 
   /* 跟随正文右边界。每帧读一次 rect，位置没变就不写 style。 */
   let lastKey = '';
+  let rafId = 0;
+  const schedule = () => {
+    if (rafId || !alive()) return;
+    rafId = requestAnimationFrame(() => { rafId = 0; follow(); });
+  };
   const follow = () => {
+    if (!alive()) return;
     const content = document.querySelector('.cr-message-list__content');
     const h = ensureHandle();
     syncSidebarW();
@@ -104,7 +118,7 @@ window.__wbdsResize = (() => {
        样式一撤就变成一条 9px 宽、几千像素高的隐形条，会挡住正文的点击。 */
     if (document.documentElement.getAttribute('data-wbskin') !== 'dsh') {
       if (h.style.display !== 'none') h.style.display = 'none';
-      requestAnimationFrame(follow);
+      schedule();
       return;
     }
 
@@ -127,7 +141,7 @@ window.__wbdsResize = (() => {
     }
     if (panelOpen) {
       if (h.style.display !== 'none') h.style.display = 'none';
-      requestAnimationFrame(follow);
+      schedule();
       return;
     }
 
@@ -144,17 +158,26 @@ window.__wbdsResize = (() => {
     } else if (h.style.display !== 'none') {
       h.style.display = 'none';
     }
-    requestAnimationFrame(follow);
+    schedule();
   };
 
   const initial = apply(readWidth(), false);
-  requestAnimationFrame(follow);
+  schedule();
   /* 窗口在后台（visibilityState=hidden）时 rAF 会被浏览器完全暂停，
      面板开关后上面的判断就一直不跑、手柄留在原地挡住面板边。定时器即使被
      节流也还会触发，兜底跑一遍。（2026-12-19 验证时就是 hidden 状态） */
-  setInterval(() => {
-    if (document.visibilityState !== 'visible') follow();
+  const timer = setInterval(() => {
+    if (alive() && document.visibilityState !== 'visible') follow();
   }, 800);
 
-  return { width: initial };
+  return {
+    width: initial,
+    destroy() {
+      window.__wbdsResizeGen += 1;       // 旧回调全部失效
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+      clearInterval(timer);
+      document.getElementById(HANDLE_ID)?.remove();
+    },
+  };
 })();

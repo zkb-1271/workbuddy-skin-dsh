@@ -139,6 +139,10 @@ async function main() {
     process.exit(1);
   }
   console.log(`credits: 总积分=${data.total} 今日=${data.today}`);
+  /* 显式退出：node 的 fetch(undici) 会保持 keep-alive 连接不释放，进程会挂到
+     20s 左右才自己结束 → daemon 的 run_to 20 正好在边界上把它当超时杀掉，
+     日志每分钟刷一条「credits 刷新失败」（数据其实已经取到了，2026-12-20 查）。 */
+  process.exit(0);
 }
 
 main().catch((e) => { console.error('credits:', e.message); process.exit(1); });

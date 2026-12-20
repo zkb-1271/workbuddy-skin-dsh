@@ -18,6 +18,12 @@ window.__wbdsStatus = (() => {
   const ATTR = 'data-wbds-status';
   const ROW_SEL = '.conversation-item';
 
+  /* 单实例护栏（同 resize.js）：旧实例的 rAF 跟随循环在 destroy 后必须死掉，
+     否则每次重注入都多一条 60fps 的布局读写循环。 */
+  window.__wbdsStatusGen = (window.__wbdsStatusGen || 0) + 1;
+  const GEN = window.__wbdsStatusGen;
+  const alive = () => window.__wbdsStatusGen === GEN;
+
   const stats = { rows: 0, green: 0, yellow: 0, red: 0 };
 
   /* 从 DOM 节点上取 React fiber 的 memoizedProps */
@@ -178,9 +184,10 @@ window.__wbdsStatus = (() => {
     const m = document.getElementById(MODE_MENU);
     if (m) m.classList.remove('open');
   };
-  document.addEventListener('click', (e) => {
+  const onDocClick = (e) => {
     if (!e.target || !e.target.closest || !e.target.closest('.wbds-mode-root')) closeModeMenu();
-  }, true);
+  };
+  document.addEventListener('click', onDocClick, true);
 
   let fixedChips = null;
   const resetFixedChips = () => {
@@ -218,11 +225,26 @@ window.__wbdsStatus = (() => {
     /* 记住引用，坐标交给 followChips() 每帧跟随 ——
        用 2 秒一次的 pass 算坐标，布局一变就会出现高度差/错位 */
     chipRefs = { ws, acc, root };
+    kick();
   };
 
   /* 每帧跟随：把「选择工作空间」钉在模式 chip 同一行，
      首页再把「允许完全访问」钉到 + 按钮右边 */
   let chipRefs = null;
+  let rafId = 0;
+  /* 只在首页（chipRefs 有效）且窗口可见时跑 rAF，离开首页就停 ——
+    以前是 60fps 永远空转，重注入还会叠帧。 */
+  function kick() {
+    if (!alive() || rafId || !chipRefs || document.visibilityState !== 'visible') return;
+    rafId = requestAnimationFrame(() => {
+      rafId = 0;
+      followChips();
+      if (chipRefs && alive()) kick();
+    });
+  }
+  const onVis = () => { if (document.visibilityState === 'visible') kick(); };
+  document.addEventListener('visibilitychange', onVis);
+
   const followChips = () => {
     if (!chipRefs) return;
     const { ws, acc, root } = chipRefs;
@@ -366,7 +388,7 @@ window.__wbdsStatus = (() => {
 
   let running = false;
   const pass = () => {
-    if (running) return stats;
+    if (running || !alive()) return stats;
     running = true;
     try {
       const on = document.documentElement.getAttribute('data-wbskin') === 'dsh';
@@ -406,8 +428,6 @@ window.__wbdsStatus = (() => {
      所以除了 MutationObserver 还要低频轮询一次 */
   const start = () => {
     pass();
-    const loop = () => { followChips(); requestAnimationFrame(loop); };
-    requestAnimationFrame(loop);
     let queued = false;
     const obs = new MutationObserver(() => {
       if (queued) return;
@@ -422,8 +442,15 @@ window.__wbdsStatus = (() => {
     const timer = setInterval(pass, 2000);
 
     const destroy = () => {
+      window.__wbdsStatusGen += 1;       // 旧 rAF 回调立刻失效
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+      chipRefs = null;
       obs.disconnect();
       clearInterval(timer);
+      document.removeEventListener('click', onDocClick, true);
+      document.removeEventListener('visibilitychange', onVis);
+      resetFixedChips();
       document.querySelectorAll(ROW_SEL).forEach((r) => r.removeAttribute(ATTR));
       document.querySelectorAll('.' + LABEL_CLS).forEach((e) => e.remove());
     };

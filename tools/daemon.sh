@@ -202,7 +202,15 @@ if [ "${CUR_ENV:-}" != "$PORT" ]; then
 fi
 
 # ---------- 4. 端口通了：判断要不要（重新）注入 ----------
-WIN_COUNT=$(curl -s -m 1 "http://127.0.0.1:$PORT/json" 2>/dev/null | grep -c '"webSocketDebuggerUrl"' || true)
+# 只数「渲染进程页面」：/json 里还会冒出 service worker、iframe、预览页等临时目标，
+# 以前用 grep '"webSocketDebuggerUrl"' 全数，数量一变（1→2→5）就整轮重注入。
+# 每次重注入都会重跑全部脚本，今天 17 次重注入把旧 rAF 循环叠出 17 层 → 主窗口掉到 2fps。
+WIN_COUNT=$(curl -s -m 1 "http://127.0.0.1:$PORT/json" 2>/dev/null | python3 -c "import json,sys
+try:
+    ts = json.load(sys.stdin)
+    print(len([t for t in ts if t.get('type') == 'page' and 'app.asar/renderer' in (t.get('url') or '')]))
+except Exception:
+    print(0)" 2>/dev/null || echo 0)
 SIGNATURE="$PID-$WIN_COUNT"
 
 # ---------- 4.5 前端命令队列（记忆编辑等，每轮都检查） ----------
