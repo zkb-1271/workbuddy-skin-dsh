@@ -107,23 +107,40 @@ const collectSkills = () => {
   });
 };
 
+/* 磁盘占用：du 扫 ~/.workbuddy 很重（又跑在 launchd 的 LowPriorityIO 里），
+   以前一次采集扫两遍、还每 60s 扫一次，经常超过 15s 超时被 kill 掉。
+   现在：一次 du 扫所有一级子目录求和 + 结果缓存 10 分钟。 */
+const DISK_CACHE = path.join(HOME, '.dsh-skin', 'state', 'disk-cache.json');
+const DISK_TTL = 10 * 60 * 1000;
+
+const scanDisk = async () => {
+  const subs = fs.readdirSync(WB, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  if (!subs.length) return { total: 0, items: [] };
+  const { stdout } = await execFileP('du', ['-sk', ...subs.map((n) => path.join(WB, n))], { maxBuffer: 8 << 20 });
+  let totalKb = 0;
+  const out = [];
+  for (const line of stdout.split('\n')) {
+    const m = line.match(/^(\d+)\s+(.+)$/);
+    if (!m) continue;
+    const kb = parseInt(m[1], 10);
+    totalKb += kb;
+    if (kb >= 1024) out.push({ name: path.basename(m[2]), bytes: kb * 1024 });
+  }
+  return { total: totalKb * 1024, items: out.sort((a, b) => b.bytes - a.bytes).slice(0, 6) };
+};
+
 const collectDisk = async () => {
+  const cached = readJson(DISK_CACHE);
+  if (cached && cached.ts && Date.now() - cached.ts < DISK_TTL && cached.disk) return cached.disk;
   try {
-    const { stdout } = await execFileP('du', ['-sk', WB], { maxBuffer: 8 << 20 });
-    // du -sk <dir> 只给总量；下面用 readdir 逐个算一级子目录
-    const subs = fs.readdirSync(WB, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-    const out = [];
-    for (const name of subs) {
-      try {
-        const { stdout: s } = await execFileP('du', ['-sk', path.join(WB, name)], { maxBuffer: 4 << 20 });
-        const kb = parseInt(s.trim().split(/\s+/)[0], 10);
-        if (kb >= 1024) out.push({ name, bytes: kb * 1024 });
-      } catch { }
-    }
-    const totalKb = parseInt(stdout.trim().split(/\s+/)[0], 10);
-    return { total: totalKb * 1024, items: out.sort((a, b) => b.bytes - a.bytes).slice(0, 6) };
+    const disk = await scanDisk();
+    try {
+      fs.mkdirSync(path.dirname(DISK_CACHE), { recursive: true });
+      fs.writeFileSync(DISK_CACHE, JSON.stringify({ ts: Date.now(), disk }));
+    } catch { /* 缓存写不了就下次再扫 */ }
+    return disk;
   } catch {
-    return null;
+    return cached && cached.disk ? cached.disk : null;
   }
 };
 
@@ -255,6 +272,8 @@ async function main() {
   })()`);
   c.close();
   console.log(`localdata: 记忆 ${data.memory.length} · 插件 ${data.plugins.total} · 技能 ${data.skills.length} · 磁盘 ${data.disk ? Math.round(data.disk.total / 1e9 * 10) / 10 + 'GB' : '—'}`);
+  /* 显式退出：node fetch 的 keep-alive 连接会吊住进程，daemon 的 run_to 会把它当超时 */
+  process.exit(0);
 }
 
 main().catch((e) => { console.error('localdata:', e.message); process.exit(1); });

@@ -1,15 +1,13 @@
 /**
  * WorkBuddy · dsh 皮肤 · 侧栏左下角积分小组件
  *
- * 数据链路（file:// 页面跨域拿不到 www.workbuddy.cn 的接口，所以分两层）：
- *   1. 本模块负责：创建隐藏 iframe（加载积分页，为主窗口提供一个
- *      workbuddy.cn 同源的 CDP target）+ 在侧栏左下角渲染小组件。
- *   2. daemon 侧的 .internal/tools/credits.mjs 每 60s 通过 CDP 挂进
- *      iframe 上下文调积分接口（summary / request-usage，已实测可用），
- *      把结果写回 window.__wbdsCreditsData + localStorage 缓存。
- *   3. 本模块每 1.5s 轮询渲染，重启后先显示缓存。
+ * 数据链路（file:// 页面跨域，自己取不到积分接口）：
+ *   1. daemon 侧 tools/credits.mjs 每 60s 借主窗口的 window.wb.http（应用主进程
+ *      鉴权桥，token 自动续期）调 summary / request-usage，把结果写回
+ *      window.__wbdsCreditsData + localStorage 缓存。
+ *   2. 本模块只负责渲染：每 1.5s 读一次数据，重启后先显示缓存。
  *
- * 幂等：重复注入先 destroy（iframe 会重建，数据缓存不丢）。
+ * 幂等：重复注入先 destroy，数据缓存不丢。
  */
 try { window.__wbdsCredits?.destroy?.(); } catch (e) { console.warn('[wbds] teardown failed', e); }
 

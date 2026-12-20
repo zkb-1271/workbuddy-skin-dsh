@@ -31,7 +31,8 @@ NODE_DIR=$(dirname "$NODE_BIN")
 echo "· node: $NODE_BIN"
 echo "· 项目: $ROOT"
 
-chmod +x "$DAEMON" "$ROOT/tools/apply.sh" "$ROOT/tools/restore.sh" 2>/dev/null
+chmod +x "$DAEMON" "$ROOT/tools/apply.sh" "$ROOT/tools/restore.sh" \
+  "$ROOT/tools/relaunch-quick.sh" "$ROOT/tools/cdp-relaunch.sh" 2>/dev/null
 mkdir -p "$LOGDIR" "$HOME/.dsh-skin/state" "$HOME/Library/LaunchAgents"
 
 # ---------- 写 plist ----------

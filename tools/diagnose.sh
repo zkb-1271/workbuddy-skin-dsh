@@ -48,7 +48,7 @@ if launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
   ok "已加载"
 else
   no "未加载"
-  warn "重新双击 install-daemon.command"
+  warn "在项目目录跑 ./install.sh，或双击「修复皮肤.command」"
 fi
 
 echo "[5] 当前是否已注入"
