@@ -57,7 +57,9 @@ cat >"$PLIST" <<PLIST_EOF
   </dict>
   <key>StandardOutPath</key><string>$LOGDIR/daemon.out</string>
   <key>StandardErrorPath</key><string>$LOGDIR/daemon.err</string>
-  <key>ProcessType</key><string>Background</string>
+  <!-- 不要设 ProcessType=Background：这类 job 走 xpcproxy 派生，开机/登录瞬间
+       它卡住的话 job 会永远停在 state=xpcproxy、execs=0（11-30、12-06、12-24 三次）。
+       Nice=5 + LowPriorityIO 已经足够降优先级，去掉 ProcessType 让 launchd 直接 spawn。 -->
   <key>LowPriorityIO</key><true/>
   <key>Nice</key><integer>5</integer>
 </dict>
