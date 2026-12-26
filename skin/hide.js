@@ -112,7 +112,9 @@ window.__wbdsHide = (() => {
          用户 11-30 明确不要。它只在最后一条回复后短暂出现，类名是 CSS Module
          的 hash、文案又是模型生成的，没法按选择器或文本命中 —— 按形状认：
          容器里 2~5 个直接子元素，每个都是指针手势的按钮/链接，
-         都带一个 svg 箭头、文字 6~90 字、圆角 ≥ 16。
+         都带一个 svg 箭头、文字 1~90 字、圆角 ≥ 16。
+         （原先要求 ≥6 字，结果出现「好了 ↗」这种短建议时整组判定失败、
+         三个气泡全露出来 — 用户 12-26 截图。空文本的图标按钮仍会被排除。）
          只扫最后一条消息、只下一层，开销可控。 */
       const list = document.querySelector('.cr-message-list');
       const lastMsg = list && list.lastElementChild;
@@ -122,7 +124,7 @@ window.__wbdsHide = (() => {
           const kids = [...box.children];
           const ok = kids.every((k) => {
             const t = (k.textContent || '').trim();
-            if (t.length < 6 || t.length > 90) return false;
+            if (t.length < 1 || t.length > 90) return false;
             if (!k.querySelector('svg')) return false;
             if (!k.matches('button, a, [role="button"]') && getComputedStyle(k).cursor !== 'pointer') return false;
             return parseFloat(getComputedStyle(k).borderRadius) >= 16;
