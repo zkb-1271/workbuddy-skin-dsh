@@ -246,6 +246,12 @@
   display: none;
 }
 
+/* 页脚里的「仅显示最近 23 条（共 4144 条）」折叠提示：用户 12-26 截图要求删掉。
+   该节点没有 class（内联样式的居中灰字），但固定是页脚下带 aria-live="polite" 的直接子 div。 */
+:root[data-wbskin="dsh"] .conversation-finished-footer > div[aria-live="polite"] {
+  display: none !important;
+}
+
 /* ---------- 5b. 对话消息（对齐 dsh 的简洁版式） ----------
    dsh 的助手消息没有头像、没有名字、没有"预计消耗"，
    只有「完成时间 → 一条细线 → 正文」；用户消息是淡蓝色圆角气泡。 */

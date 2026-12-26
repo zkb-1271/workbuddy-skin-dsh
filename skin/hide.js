@@ -151,7 +151,8 @@ window.__wbdsHide = (() => {
         for (const el of foot.children) {
           const t = (el.textContent || '').trim();
           if (!t || t.length > 120) continue;
-          if (/AI\s*生成内容|人工复核|辅决策/.test(t)) {
+          if (/AI\s*生成内容|人工复核|辅决策/.test(t)
+            || /^仅显示最近\s*\d+\s*条[（(]共\s*\d+\s*条[)）]$/.test(t)) {
             mark(el);
             hit = true;
           }
