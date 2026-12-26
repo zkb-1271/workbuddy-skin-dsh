@@ -276,6 +276,14 @@
   overflow: visible;
 }
 
+/* 应用的「功能引导」气泡（专家/技能/连接器入口已更新、分组排序引导等）：
+   顶部悬浮白卡，用户 12-26 反馈点 × 关不掉，且本来就不想要这类提示。
+   统一藏掉；顺带把它们的引导 key 留给应用自己（不碰 localStorage）。 */
+:root[data-wbskin="dsh"] .feature-guide-popover,
+:root[data-wbskin="dsh"] .group-sort-guide-popover {
+  display: none !important;
+}
+
 /* 首页「为你推荐」整行（标签 + 建议 chip）：5.12 起默认出现在输入框上方，
    和我们的「选择分组」挤在同一行还压在一起。用户 12-10 要求去掉。 */
 :root[data-wbskin="dsh"] .wb-home-recommend-transition {
